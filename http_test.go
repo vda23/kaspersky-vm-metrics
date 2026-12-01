@@ -99,6 +99,7 @@ func TestProtectedRoutes(t *testing.T) {
 		want    string
 	}{
 		{true, nil, "{}", 403, "csrf"},
+		{true, map[string]string{"X-Requested-With": "kvm-metrics", "Origin": "https://example.com/dashboard"}, "{}", 403, "csrf"},
 		{true, map[string]string{"X-Requested-With": "kvm-metrics", "Origin": "https://foreign.test"}, "{}", 403, "csrf"},
 		{false, map[string]string{"X-Requested-With": "kvm-metrics"}, "{}", 403, "insecure_transport"},
 		{true, h, "[", 400, "bad_request"},

@@ -317,6 +317,9 @@ After=network.target
 
 [Service]
 Type=notify
+NoNewPrivileges=yes
+UMask=0077
+LimitCORE=0
 ExecStart="%s" --port %d
 WorkingDirectory=%s
 Restart=always

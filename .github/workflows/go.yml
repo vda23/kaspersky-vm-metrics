@@ -4,30 +4,31 @@ permissions:
   contents: read
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-24.04
-            arch: amd64
-            target: x86_64-linux-gnu.2.17
-          - runner: ubuntu-24.04-arm
-            arch: arm64
-            target: aarch64-linux-gnu.2.17
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
-          go-version: stable
+          go-version: '1.27.4'
           cache: false
       - run: make vet test
         env:
           KVM_REQUIRE_UNIXGRAM: "1"
+      - name: Check platform restrictions before installation
+        run: bash tools/test-platform.sh
+      - name: Review dependencies and check known vulnerabilities
+        run: |
+          go version
+          go list -deps -json ./... > dependencies.json
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          govulncheck ./... | tee vulnerabilities.txt
+        shell: bash
+      - name: Fuzz SIEM configuration parser
+        run: go test -run='^$' -fuzz=FuzzDestination -fuzztime=30s .
       - name: Render live dashboard in Chromium
-        if: matrix.arch == 'amd64'
         run: |
           browser=$(command -v google-chrome)
           KVM_BROWSER="$browser" go test -count=1 -run '^TestDashboardBrowser$' -v .
@@ -37,16 +38,22 @@ jobs:
       - name: Package for a glibc 2.17 target
         run: |
           python3 -m venv "$RUNNER_TEMP/zig"
-          "$RUNNER_TEMP/zig/bin/pip" install ziglang==0.13.0
-          export CC="$RUNNER_TEMP/zig/bin/python -m ziglang cc -target ${{ matrix.target }}"
+          echo 'ziglang==0.13.0 --hash=sha256:3ce0c9f16547e5d61b32e0d226926e9a2552ef4b91fccf7ab5ea1a623a77824b' > "$RUNNER_TEMP/zig.txt"
+          "$RUNNER_TEMP/zig/bin/pip" install --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/zig.txt"
+          export CC="$RUNNER_TEMP/zig/bin/python -m ziglang cc -target x86_64-linux-gnu.2.17"
           make package
+          sha256sum dist/*.tar.gz > "$RUNNER_TEMP/package.sha256"
+          make package
+          sha256sum --check "$RUNNER_TEMP/package.sha256"
           bash tools/smoke-package.sh dist/*.tar.gz
       - name: Exercise readiness, watchdog and shutdown with systemd
-        run: bash tools/smoke-systemd.sh build/${{ matrix.arch }}/kaspersky-vm-metrics
-      - uses: actions/upload-artifact@v4
+        run: bash tools/smoke-systemd.sh build/amd64/kaspersky-vm-metrics
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: linux-${{ matrix.arch }}
+          name: linux-amd64
           path: |
+            dependencies.json
+            vulnerabilities.txt
             coverage.out
             dist/*.tar.gz
 
@@ -60,15 +67,21 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: linux-*
-          path: ${{ runner.temp }}/release-inputs
+          name: linux-amd64
+          path: ${{ runner.temp }}/release-inputs/linux-amd64
+      - name: Attest the tested AMD64 archive
+        uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661
+        with:
+          subject-path: ${{ runner.temp }}/release-inputs/linux-amd64/dist/*.tar.gz
       - name: Attach tested archives and verify their checksums before publication
         run: bash tools/publish-release.sh "$RUNNER_TEMP/release-inputs"
         env:

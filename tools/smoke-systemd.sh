@@ -19,6 +19,7 @@ trap cleanup EXIT
 # Type=notify makes systemd-run wait for READY=1. Only this transient unit uses sudo.
 sudo -n systemd-run --quiet --collect --unit="$unit" --service-type=notify \
     --uid="$(id -u)" --gid="$(id -g)" --property=NotifyAccess=main \
+    --property=NoNewPrivileges=yes --property=UMask=0077 --property=LimitCORE=0 \
     --property=WatchdogSec=6s --property=TimeoutStartSec=20s --property=RuntimeMaxSec=60s \
     "$binary" --data-dir "$state_dir" --bind 127.0.0.1 --port "$port"
 

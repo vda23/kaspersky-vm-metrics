@@ -14,15 +14,11 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/assets" "$work/download"
-archives=()
-for arch in amd64 arm64; do
-    base="kaspersky-vm-metrics-$version-linux-$arch"
-    archive="$base.tar.gz"
-    cp "$inputs/linux-$arch/dist/$archive" "$work/assets/"
-    [[ $(tar -xzOf "$work/assets/$archive" "$base/VERSION") == "$version" ]]
-    archives+=("$archive")
-done
-(cd "$work/assets" && sha256sum "${archives[@]}" > SHA256SUMS)
+base="kaspersky-vm-metrics-$version-linux-amd64"
+archive="$base.tar.gz"
+cp "$inputs/linux-amd64/dist/$archive" "$work/assets/"
+[[ $(tar -xzOf "$work/assets/$archive" "$base/VERSION") == "$version" ]]
+(cd "$work/assets" && sha256sum "$archive" > SHA256SUMS)
 cp "docs/releases/$version.md" "$work/notes.md"
 printf '\n[Протокол проверки и сборки](%s/%s/actions/runs/%s)\n' \
     "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$work/notes.md"
@@ -39,8 +35,9 @@ else
         --title "Kaspersky VM Metrics $version" --notes-file "$work/notes.md"
 fi
 
-(cd "$work/assets" && gh release upload "$tag" "${archives[@]}" SHA256SUMS --clobber)
+(cd "$work/assets" && gh release upload "$tag" "$archive" SHA256SUMS --clobber)
 gh release download "$tag" --dir "$work/download"
+[[ $(find "$work/download" -type f | wc -l) -eq 2 ]]
 cmp "$work/assets/SHA256SUMS" "$work/download/SHA256SUMS"
 (cd "$work/download" && sha256sum --strict --check SHA256SUMS)
 gh release edit "$tag" --draft=false --latest
