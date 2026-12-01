@@ -11,9 +11,7 @@ tar -xzf "$1" -C "$work"
 cd "$work"/kaspersky-vm-metrics-*
 sha256sum -c SHA256SUMS
 program=(./kaspersky-vm-metrics)
-if [[ -n ${KVM_QEMU_AARCH64:-} ]]; then
-    program=("$KVM_QEMU_AARCH64" "${program[@]}")
-fi
+test "$(uname -m)" = x86_64
 test "$("${program[@]}" --version)" = "$(cat VERSION)"
 "${program[@]}" --check
 "${program[@]}" --bind 127.0.0.1 --port "${SMOKE_PORT:-18999}" > smoke.log 2>&1 &

@@ -105,7 +105,8 @@ func sameOrigin(r *http.Request) bool {
 	if r.TLS != nil {
 		scheme = "https"
 	}
-	return e == nil && u.User == nil && u.Scheme == scheme && strings.EqualFold(u.Host, r.Host)
+	return e == nil && u.User == nil && u.Scheme == scheme && strings.EqualFold(u.Host, r.Host) &&
+		u.Path == "" && u.RawQuery == "" && !u.ForceQuery && u.Fragment == ""
 }
 func (a *app) authorize(w http.ResponseWriter, r *http.Request, body fields, action string) bool {
 	if !sameOrigin(r) {

@@ -1,5 +1,8 @@
 GO ?= go
-GOARCH ?= $(shell $(GO) env GOARCH)
+GOARCH ?= amd64
+ifneq ($(GOARCH),amd64)
+$(error Kaspersky VM Metrics 1.2.0 supports linux/amd64 only)
+endif
 
 .PHONY: build test test-upgrade vet package clean
 build:
