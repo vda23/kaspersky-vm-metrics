@@ -68,6 +68,9 @@ jobs:
         run: |
           bash tools/native-packages.sh 2
           mkdir "$RUNNER_TEMP/lifecycle"
+          previous=kaspersky-vm-metrics-1.2.0-linux-amd64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/vda23/kaspersky-vm-metrics/releases/download/v1.2.0/$previous" -o "$RUNNER_TEMP/lifecycle/$previous"
+          (cd "$RUNNER_TEMP/lifecycle" && echo "bc6d79ffc26afabdf2a14c7303a0fcc3930ee8cd8ef3eab34dbc695a20095482  $previous" | sha256sum --check)
           cp VERSION dist/*.deb dist/*.rpm "$RUNNER_TEMP/lifecycle/"
           rm dist/*-2_amd64.deb dist/*-2.x86_64.rpm
           sudo bash tools/test-native-lifecycle.sh deb "$RUNNER_TEMP/lifecycle"

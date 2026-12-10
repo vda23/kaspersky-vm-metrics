@@ -11,6 +11,6 @@ CMD ["/sbin/init"]
 CONTAINER
 sudo podman build -q -t localhost/kvm-rpm-test "$work"
 sudo podman run -d --name "$container" --systemd=always --cgroupns=private \
-    -v "$files:/packages:ro" localhost/kvm-rpm-test
+    -v "$files:/packages:ro" -v "$PWD/tools/test-native-lifecycle.sh:/lifecycle.sh:ro" localhost/kvm-rpm-test
 sudo podman exec "$container" timeout 60 bash -c 'until systemctl is-active --quiet basic.target; do sleep 1; done'
-sudo podman exec -i "$container" bash -s -- rpm /packages < tools/test-native-lifecycle.sh
+sudo podman exec "$container" bash /lifecycle.sh rpm /packages

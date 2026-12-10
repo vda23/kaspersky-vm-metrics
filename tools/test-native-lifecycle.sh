@@ -39,8 +39,9 @@ healthy 8999
 bash "$root/install.sh" --port 19443
 healthy 19443
 echo '{}' > "$root/settings.json"
-echo '{"test":true}' > "$root/native-test-report.json"
-(cd "$root" && sha256sum cert.pem key.pem settings.json native-test-report.json) > "$work/data"
+report="kaspersky-vm-services-state_$(date -d yesterday +%d_%m_%Y).json"
+echo '{"test":true}' > "$root/$report"
+(cd "$root" && sha256sum cert.pem key.pem settings.json "$report") > "$work/data"
 install_revision 2
 healthy 19443
 if [[ $format == deb ]]; then
@@ -54,3 +55,13 @@ pkg remove "$name"
 [[ ! -e $payload/transaction && ! -e $root/$name && ! -e /etc/systemd/system/$name.service ]]
 if systemctl is-active --quiet "$name"; then exit 1; fi
 (cd "$root" && sha256sum --strict --check "$work/data")
+
+# Recreate the user's upgrade path on the same host with its preserved state.
+previous="$name-1.2.0-linux-amd64"
+tar -xzf "$files/$previous.tar.gz" -C "$work"
+bash "$work/$previous/install.sh" --port 19443
+[[ $("$root/$name" --probe --port 19443) == 1.2.0 ]]
+install_revision 1
+healthy 19443
+(cd "$root" && sha256sum --strict --check "$work/data")
+pkg remove "$name"
