@@ -4,34 +4,42 @@
 
 ## Перед установкой
 
-Версия **1.2.0** предназначена для **Linux AMD64**. Команда `uname -m` должна вернуть `x86_64`. Для работы нужны glibc (релизная сборка рассчитана на 2.17), systemd, journalctl, tail и ss. Для проверки пароля root используется системная libcrypt. Готовый пакет можно установить без компилятора и доступа в интернет.
+Версия **1.3.0** предназначена для **Linux AMD64**. Команда `uname -m` должна вернуть `x86_64`. Для работы нужны glibc (релизная сборка рассчитана на 2.17), systemd, journalctl, tail и ss. Для проверки пароля root используется системная libcrypt. Компилятор на сервере не нужен. Для установки без интернета заранее подготовьте системные зависимости из репозитория вашего дистрибутива.
 
 **Ограничьте доступ к порту панели рабочими местами администраторов до установки.** Любой, кто может открыть панель, может прочитать журналы и отчёты. Для перезапуска служб и настройки SIEM нужны HTTPS и пароль root. Служба мониторинга работает от root. [Модель доступа и ограничения](SECURITY.md)
 
 ## Установка и обновление
 
-Скачайте архив для AMD64 и файл `SHA256SUMS` в один каталог. На сервере Kaspersky VM выполните команды ниже. Та же последовательность обновляет существующую установку. [Файлы релиза 1.2.0](https://github.com/vda23/kaspersky-vm-metrics/releases/tag/v1.2.0)
+Скачайте пакет для своего дистрибутива и файл `SHA256SUMS` в отдельный каталог. В этом каталоге выполните `sha256sum --check --ignore-missing SHA256SUMS` и убедитесь, что напротив выбранного пакета стоит `OK`. [Файлы релиза 1.3.0](https://github.com/vda23/kaspersky-vm-metrics/releases/tag/v1.3.0)
 
-```bash
-sha256sum --check SHA256SUMS &&
-  tar -xzf kaspersky-vm-metrics-1.2.0-linux-amd64.tar.gz &&
-  cd kaspersky-vm-metrics-1.2.0-linux-amd64 &&
-  sudo bash install.sh --preflight &&
-  sudo bash install.sh
-```
+| Система | Команда установки или обновления |
+|---|---|
+| DEB с APT | `sudo apt install ./kaspersky-vm-metrics_1.3.0-1_amd64.deb` |
+| RPM с DNF | `sudo dnf install ./kaspersky-vm-metrics-1.3.0-1.x86_64.rpm` |
 
-Откройте **`https://<IP-или-FQDN-сервера>:8999/`**. Для другого порта укажите его в обеих командах установки, например `--preflight --port 9443` и `--port 9443`. Тогда панель будет доступна по `https://<IP-или-FQDN-сервера>:9443/`. При обновлении ранее выбранный порт сохраняется вместе с сертификатом, настройками SIEM и отчётами.
+Пакет включает автозапуск и запускает службу. Откройте **`https://<IP-или-FQDN-сервера>:8999/`**. Чтобы сменить порт, выполните `sudo bash /opt/kaspersky-vm-metrics/install.sh --port 9443`. Вход на выбранный порт разрешает администратор в правилах межсетевого экрана. Проверьте эти правила и при переходе с архивной версии.
+
+При переходе с 1.2.0, установленной в стандартный каталог `/opt/kaspersky-vm-metrics`, используйте ту же команду APT или DNF. Обновление сохраняет действующий порт, сертификат, настройки SIEM и отчёты.
 
 <details>
-<summary>Как проверить происхождение архива</summary>
+<summary>Проверка происхождения и установка из архива</summary>
 
-На машине с доступом к GitHub и актуальной версией GitHub CLI выполните команду. Для изолированной площадки перенесите проверенный архив по доверенному каналу.
+На машине с доступом к GitHub укажите имя скачанного DEB, RPM или архива. Для изолированной площадки перенесите проверенный файл по доверенному каналу.
 
 ```bash
-gh attestation verify kaspersky-vm-metrics-1.2.0-linux-amd64.tar.gz \
+gh attestation verify ./kaspersky-vm-metrics_1.3.0-1_amd64.deb \
   --repo vda23/kaspersky-vm-metrics \
   --signer-workflow vda23/kaspersky-vm-metrics/.github/workflows/go.yml \
   --source-ref refs/heads/main
+```
+
+Для установки из проверенного архива:
+
+```bash
+tar -xzf kaspersky-vm-metrics-1.3.0-linux-amd64.tar.gz &&
+  cd kaspersky-vm-metrics-1.3.0-linux-amd64 &&
+  sudo bash install.sh --preflight &&
+  sudo bash install.sh
 ```
 
 </details>
@@ -58,9 +66,10 @@ cd /opt/kaspersky-vm-metrics
 | Узнать версию, порт и доступные резервные копии | `sudo bash install.sh --status` |
 | Установить сертификат организации | `sudo bash install.sh --cert server.crt --key server.key` |
 | Вернуть самоподписанный сертификат | `sudo bash install.sh --self-signed` |
-| Откатить обновление | `sudo bash install.sh --rollback` |
+| Откатить установку из архива | `sudo bash install.sh --rollback` |
 | Собрать архив диагностики | `sudo bash install.sh --diag` |
-| Удалить сервис | `sudo bash install.sh --uninstall` |
+| Удалить DEB или RPM с сохранением настроек, сертификата и отчётов | `sudo apt remove kaspersky-vm-metrics` или `sudo dnf remove kaspersky-vm-metrics` |
+| Удалить сервис, установленный из архива | `sudo bash install.sh --uninstall` |
 
 По умолчанию сервис создаёт самоподписанный сертификат. Для сертификата организации используйте PEM и ключ без пароля. Если промежуточные сертификаты лежат отдельно, добавьте `--chain ca-chain.crt`.
 
@@ -68,7 +77,7 @@ cd /opt/kaspersky-vm-metrics
 
 ## Сборка из исходников
 
-На Linux AMD64 с Go 1.23+ и C-компилятором выполните `make package`. Архив появится в `dist/`. [План тестирования и команды проверок](AGENTS.md)
+На Linux AMD64 с Go 1.23+ и C-компилятором выполните `make package`. Для сборки архива, DEB и RPM установите также `dpkg-deb` и `rpmbuild` и выполните `make native-packages`. Файлы появятся в `dist/`. [План тестирования и команды проверок](AGENTS.md)
 
 ## Disclaimer
 

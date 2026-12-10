@@ -306,3 +306,16 @@ func TestInstallerFirewallAndLabels(t *testing.T) {
 		t.Fatal(f.log)
 	}
 }
+
+func TestNativePackagePreservesFirewall(t *testing.T) {
+	f := makeInstall(t)
+	f.exists = func(string) bool { return true }
+	t.Setenv("KVM_PACKAGE_TRANSACTION", "1")
+	f.firewall(context.Background(), 9443, true)
+	t.Setenv("KVM_PACKAGE_TRANSACTION", "")
+	put(t, filepath.Join(f.dir, ".native-package"), "")
+	f.firewall(context.Background(), 9443, false)
+	if len(f.log) != 0 {
+		t.Fatal(f.log)
+	}
+}

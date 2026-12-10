@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+payload=/usr/lib/kaspersky-vm-metrics
+case "$1" in
+    configure)
+        # Do not downgrade an independently installed newer archive.
+        set --
+        ;;
+    remove)
+        # Skip cleanup after an unsuccessful first installation.
+        [ -e /opt/kaspersky-vm-metrics/.native-package ] || exit 0
+        set -- --uninstall
+        ;;
+    *) exit 2 ;;
+esac
+/usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root KVM_PACKAGE_TRANSACTION=1 \
+    /bin/bash "$payload/install.sh" "$@"
+if [ "$#" -eq 0 ]; then
+    touch /opt/kaspersky-vm-metrics/.native-package
+else
+    rm -f /opt/kaspersky-vm-metrics/.native-package
+fi

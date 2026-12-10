@@ -64,6 +64,9 @@ func (i *installer) installSS(ctx context.Context) {
 	}
 }
 func (i *installer) firewall(ctx context.Context, port int, open bool) {
+	if os.Getenv("KVM_PACKAGE_TRANSACTION") == "1" || fileExists(filepath.Join(i.dir, ".native-package")) {
+		return // Network access for native installations is controlled by the administrator.
+	}
 	portStr := strconv.Itoa(port)
 	rule := portStr + "/tcp"
 	run := func(args ...string) bool {

@@ -480,6 +480,9 @@ func (i *installer) update(ctx context.Context, o installOptions, port int) erro
 		return fmt.Errorf("для понижения с %s до %s укажите --force", old, version)
 	}
 	if !i.exists("ss") {
+		if os.Getenv("KVM_PACKAGE_TRANSACTION") == "1" {
+			return fmt.Errorf("для установки пакета требуется ss")
+		}
 		i.installSS(ctx)
 	}
 	var backup string
