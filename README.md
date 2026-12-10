@@ -26,14 +26,7 @@
 
 На машине с доступом к GitHub укажите имя скачанного DEB, RPM или архива. Для изолированной площадки перенесите проверенный файл по доверенному каналу.
 
-```bash
-gh attestation verify ./kaspersky-vm-metrics_1.3.0-1_amd64.deb \
-  --repo vda23/kaspersky-vm-metrics \
-  --signer-workflow vda23/kaspersky-vm-metrics/.github/workflows/go.yml \
-  --source-ref refs/heads/main
-```
-
-Для установки из проверенного архива:
+Для установки выполните следующие команды:
 
 ```bash
 tar -xzf kaspersky-vm-metrics-1.3.0-linux-amd64.tar.gz &&
@@ -74,10 +67,6 @@ cd /opt/kaspersky-vm-metrics
 По умолчанию сервис создаёт самоподписанный сертификат. Для сертификата организации используйте PEM и ключ без пароля. Если промежуточные сертификаты лежат отдельно, добавьте `--chain ca-chain.crt`.
 
 Если панель недоступна, проверьте текущий порт через `--status`, состояние службы через `systemctl status kaspersky-vm-metrics` и её сообщения через `journalctl -u kaspersky-vm-metrics -n 50`. Убедитесь, что сетевые правила разрешают TCP-подключение с рабочего места администратора к этому порту.
-
-## Сборка из исходников
-
-На Linux AMD64 с Go 1.23+ и C-компилятором выполните `make package`. Для сборки архива, DEB и RPM установите также `dpkg-deb` и `rpmbuild` и выполните `make native-packages`. Файлы появятся в `dist/`. [План тестирования и команды проверок](AGENTS.md)
 
 ## Disclaimer
 
