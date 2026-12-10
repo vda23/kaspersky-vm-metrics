@@ -1,7 +1,7 @@
 GO ?= go
 GOARCH ?= amd64
 ifneq ($(GOARCH),amd64)
-$(error Kaspersky VM Metrics 1.2.0 supports linux/amd64 only)
+$(error Kaspersky VM Metrics supports linux/amd64 only)
 endif
 
 .PHONY: build test test-upgrade vet package clean
@@ -22,3 +22,7 @@ package: build
 
 clean:
 	rm -rf build dist coverage.out
+
+.PHONY: native-packages
+native-packages: package
+	bash tools/native-packages.sh

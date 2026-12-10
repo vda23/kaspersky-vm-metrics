@@ -12,7 +12,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: false
       - run: make vet test
         env:
@@ -43,15 +43,20 @@ jobs:
       - run: make test-upgrade
       - run: test -z "$(gofmt -l *.go)"
       - run: node --check web/app.js
+      - name: Install native packaging and integration tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm podman shellcheck
+          shellcheck packaging/transaction tools/native-packages.sh tools/test-native-lifecycle.sh tools/test-rpm-systemd.sh
       - name: Package for a glibc 2.17 target
         run: |
           python3 -m venv "$RUNNER_TEMP/zig"
           echo 'ziglang==0.13.0 --hash=sha256:3ce0c9f16547e5d61b32e0d226926e9a2552ef4b91fccf7ab5ea1a623a77824b' > "$RUNNER_TEMP/zig.txt"
           "$RUNNER_TEMP/zig/bin/pip" install --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/zig.txt"
           export CC="$RUNNER_TEMP/zig/bin/python -m ziglang cc -target x86_64-linux-gnu.2.17"
-          make package
-          sha256sum dist/*.tar.gz > "$RUNNER_TEMP/package.sha256"
-          GOCACHE="$RUNNER_TEMP/rebuild-cache" make package
+          make native-packages
+          sha256sum dist/* > "$RUNNER_TEMP/package.sha256"
+          GOCACHE="$RUNNER_TEMP/rebuild-cache" make native-packages
           sha256sum --check "$RUNNER_TEMP/package.sha256"
           go version -m build/amd64/kaspersky-vm-metrics > binary-components.txt
           readelf -d build/amd64/kaspersky-vm-metrics >> binary-components.txt
@@ -59,6 +64,14 @@ jobs:
           bash tools/smoke-package.sh dist/*.tar.gz
       - name: Exercise readiness, watchdog and shutdown with systemd
         run: bash tools/smoke-systemd.sh build/amd64/kaspersky-vm-metrics
+      - name: Exercise APT and DNF transactions with systemd
+        run: |
+          bash tools/native-packages.sh 2
+          mkdir "$RUNNER_TEMP/lifecycle"
+          cp VERSION dist/*.deb dist/*.rpm "$RUNNER_TEMP/lifecycle/"
+          rm dist/*-2_amd64.deb dist/*-2.x86_64.rpm
+          sudo bash tools/test-native-lifecycle.sh deb "$RUNNER_TEMP/lifecycle"
+          bash tools/test-rpm-systemd.sh "$RUNNER_TEMP/lifecycle"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: linux-amd64
@@ -68,10 +81,30 @@ jobs:
             vulnerabilities.txt
             coverage.out
             dist/*.tar.gz
+            dist/*.deb
+            dist/*.rpm
 
+  security:
+    name: Analyze browser code with CodeQL
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3
+        with:
+          output: results
+          upload: false
+      - name: Fail on security findings
+        run: |
+          jq -se 'length > 0 and all(.[]; (.runs | length) > 0 and all(.runs[]; (.results | length) == 0))' results/*.sarif
   publish:
     name: Publish verified release
-    needs: test
+    needs: [test, security]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v')
     runs-on: ubuntu-24.04
     concurrency:
@@ -90,10 +123,10 @@ jobs:
         with:
           name: linux-amd64
           path: ${{ runner.temp }}/release-inputs/linux-amd64
-      - name: Attest the tested AMD64 archive
+      - name: Attest the three tested AMD64 distributions
         uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661
         with:
-          subject-path: ${{ runner.temp }}/release-inputs/linux-amd64/dist/*.tar.gz
+          subject-path: ${{ runner.temp }}/release-inputs/linux-amd64/dist/*
       - name: Attach tested archives and verify their checksums before publication
         run: bash tools/publish-release.sh "$RUNNER_TEMP/release-inputs"
         env:

@@ -2,7 +2,7 @@
 # Stable entry point for offline packages and existing administration procedures.
 set -euo pipefail
 if [[ $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
-    echo 'Kaspersky VM Metrics 1.2.0 поддерживает только Linux AMD64 (x86_64).' >&2
+    echo 'Kaspersky VM Metrics поддерживает только Linux AMD64 (x86_64).' >&2
     exit 1
 fi
 package_dir=$(cd "$(dirname "$0")" && pwd)

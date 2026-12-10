@@ -33,6 +33,14 @@ func TestLiveUpgradeFromStable(t *testing.T) {
 	testLiveUpgrade(t, "1.1.0", stable)
 }
 
+func TestLiveUpgradeFrom120(t *testing.T) {
+	path := os.Getenv("KVM_120_DIR")
+	if path == "" {
+		t.Skip("run make test-upgrade to build the 1.2.0 baseline")
+	}
+	testLiveUpgrade(t, "1.2.0", path)
+}
+
 func TestLiveUpgradeFromPreview(t *testing.T) {
 	preview := os.Getenv("KVM_PREVIEW_DIR")
 	if preview == "" {
