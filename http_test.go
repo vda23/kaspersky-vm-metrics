@@ -60,6 +60,7 @@ func TestHTTPContract(t *testing.T) {
 		{"/log?file=../shadow", 404, ""},
 		{"/api/no", 404, "not_found"},
 		{"/?lang=en&theme=light", 200, "Kaspersky VM | Monitoring"},
+		{"/", 200, "Designed by Kaspersky Presales Russia Team · v" + version},
 		{"/brand/logo", 200, "PNG"},
 		{"/brand/favicon", 200, "PNG"},
 		{"/static/app.js", 200, "EventSource"},

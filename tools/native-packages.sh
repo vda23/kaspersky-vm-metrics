@@ -3,7 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 name=kaspersky-vm-metrics
 version=$(cat VERSION)
-revision=${1:-1}
+revision=${1:-2}
+vendor='Kaspersky Presales Russia Team'
 [[ $revision =~ ^[1-9][0-9]*$ && $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -19,7 +20,10 @@ Version: $version-$revision
 Architecture: amd64
 Section: admin
 Priority: optional
-Maintainer: Kaspersky VM Metrics project <vda23@users.noreply.github.com>
+Maintainer: $vendor <vda23@users.noreply.github.com>
+Origin: $vendor
+Vendor: $vendor
+Homepage: https://github.com/vda23/kaspersky-vm-metrics
 Depends: bash, coreutils, systemd, iproute2, libc6 (>= 2.17), libcrypt1
 Description: Local monitoring dashboard for Kaspersky Vulnerability Management
 END
@@ -37,7 +41,7 @@ chmod 755 "$stage/root/DEBIAN/"{postinst,prerm}
 find "$stage/root" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 dpkg-deb --root-owner-group -Zxz --build "$stage/root" "dist/${name}_${version}-${revision}_amd64.deb"
 rpmbuild -bb --target x86_64 --define "_topdir $stage/rpm" --define "payload $payload" \
-    --define "pkg_version $version" --define "pkg_revision $revision" \
+    --define "pkg_vendor $vendor" --define "pkg_version $version" --define "pkg_revision $revision" \
     --define "_buildhost reproducible" --define "use_source_date_epoch_as_buildtime 1" \
     --define "clamp_mtime_to_source_date_epoch 1" packaging/kaspersky-vm-metrics.spec
 cp "$stage/rpm/RPMS/x86_64/$name-$version-$revision.x86_64.rpm" dist/

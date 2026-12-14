@@ -42,7 +42,11 @@ func TestDashboardBrowser(t *testing.T) {
 		t.Fatal(e)
 	}
 	page := string(b)
-	for _, want := range []string{`lang="en"`, `data-theme="light"`, `data-state="ok"`, `data-key="postgresql"`, "postgresql@15-main", `src="/brand/logo"`} {
+	for _, want := range []string{
+		`lang="en"`, `data-theme="light"`, `data-state="ok"`, `data-key="postgresql"`,
+		"postgresql@15-main", `src="/brand/logo"`,
+		"Designed by Kaspersky Presales Russia Team · v" + version,
+	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("rendered DOM lacks %q", want)
 		}

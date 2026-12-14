@@ -66,13 +66,16 @@ jobs:
         run: bash tools/smoke-systemd.sh build/amd64/kaspersky-vm-metrics
       - name: Exercise APT and DNF transactions with systemd
         run: |
-          bash tools/native-packages.sh 2
-          mkdir "$RUNNER_TEMP/lifecycle"
+          # Build the previous packages from the original v1.3.0 commit, even after retagging.
+          previous_sha=2c690dff8c4e95cb1d25ebae392f642165ba8eba
+          mkdir "$RUNNER_TEMP/lifecycle" "$RUNNER_TEMP/previous"
+          git archive "$previous_sha" | tar -x -C "$RUNNER_TEMP/previous"
+          SOURCE_DATE_EPOCH=$(git show -s --format=%ct "$previous_sha") make -C "$RUNNER_TEMP/previous" native-packages
+          cp "$RUNNER_TEMP/previous"/dist/*.{deb,rpm} "$RUNNER_TEMP/lifecycle/"
           previous=kaspersky-vm-metrics-1.2.0-linux-amd64.tar.gz
           curl -fsSL --retry 3 "https://github.com/vda23/kaspersky-vm-metrics/releases/download/v1.2.0/$previous" -o "$RUNNER_TEMP/lifecycle/$previous"
           (cd "$RUNNER_TEMP/lifecycle" && echo "bc6d79ffc26afabdf2a14c7303a0fcc3930ee8cd8ef3eab34dbc695a20095482  $previous" | sha256sum --check)
           cp VERSION dist/*.deb dist/*.rpm "$RUNNER_TEMP/lifecycle/"
-          rm dist/*-2_amd64.deb dist/*-2.x86_64.rpm
           sudo bash tools/test-native-lifecycle.sh deb "$RUNNER_TEMP/lifecycle"
           bash tools/test-rpm-systemd.sh "$RUNNER_TEMP/lifecycle"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -130,6 +133,24 @@ jobs:
         uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661
         with:
           subject-path: ${{ runner.temp }}/release-inputs/linux-amd64/dist/*
+      - name: Preserve the previous distribution before reissuing v1.3.0
+        if: startsWith(github.event.head_commit.message, 'Release v1.3.0')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir original
+          gh release download v1.3.0 --dir original
+          gh api "repos/$GH_REPO/releases/tags/v1.3.0" > original/release.json
+          jq -e '.id == 476394659 and (.immutable == false)' original/release.json
+          (cd original && sha256sum --strict --check SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: startsWith(github.event.head_commit.message, 'Release v1.3.0')
+        with:
+          name: before-reissue-${{ github.run_attempt }}
+          path: original/
+          if-no-files-found: error
+          retention-days: 90
       - name: Attach tested archives and verify their checksums before publication
         run: bash tools/publish-release.sh "$RUNNER_TEMP/release-inputs"
         env:

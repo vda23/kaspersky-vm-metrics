@@ -17,6 +17,14 @@ pkg() {
         *) return 2 ;;
     esac
 }
+inventory() {
+    local vendor='Kaspersky Presales Russia Team'
+    case "$format" in
+        deb) [[ $(dpkg-query -W -f='${Version}|${Vendor}|${Origin}|${Maintainer}' "$name") == "$version-2|$vendor|$vendor|$vendor <vda23@users.noreply.github.com>" ]] ;;
+        rpm) [[ $(rpm -q --qf '%{VERSION}-%{RELEASE}|%{VENDOR}|%{PACKAGER}' "$name") == "$version-2|$vendor|$vendor" ]] ;;
+    esac
+    echo "Verified $format inventory metadata for $vendor"
+}
 install_revision() {
     local revision=$1
     case "$format" in
@@ -43,12 +51,14 @@ report="kaspersky-vm-services-state_$(date -d yesterday +%d_%m_%Y).json"
 echo '{"test":true}' > "$root/$report"
 (cd "$root" && sha256sum cert.pem key.pem settings.json "$report") > "$work/data"
 install_revision 2
+inventory
 healthy 19443
 if [[ $format == deb ]]; then
     pkg --reinstall install "$files/${name}_${version}-2_amd64.deb"
 else
     pkg reinstall "$files/$name-$version-2.x86_64.rpm"
 fi
+inventory
 healthy 19443
 (cd "$root" && sha256sum --strict --check "$work/data")
 pkg remove "$name"
@@ -61,7 +71,8 @@ previous="$name-1.2.0-linux-amd64"
 tar -xzf "$files/$previous.tar.gz" -C "$work"
 bash "$work/$previous/install.sh" --port 19443
 [[ $("$root/$name" --probe --port 19443) == 1.2.0 ]]
-install_revision 1
+install_revision 2
+inventory
 healthy 19443
 (cd "$root" && sha256sum --strict --check "$work/data")
 pkg remove "$name"

@@ -1,6 +1,8 @@
 Name:           kaspersky-vm-metrics
 Version:        %{pkg_version}
 Release:        %{pkg_revision}
+Vendor:         %{pkg_vendor}
+Packager:       %{pkg_vendor}
 Summary:        Monitoring dashboard for Kaspersky Vulnerability Management
 License:        LicenseRef-Unspecified
 URL:            https://github.com/vda23/kaspersky-vm-metrics
